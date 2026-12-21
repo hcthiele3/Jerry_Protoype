@@ -1,0 +1,1253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jerry — Renters flow prototype</title>
+<style>
+  :root{
+    --pink:#F4245E; --pink-press:#D81850; --pink-tint:#FFE3EC; --pink-tint-2:#FFF0F4;
+    --navy:#0C2B3A; --ink:#0E0F11; --muted:#697079; --muted-2:#8A9099;
+    --card:#F4F5F7; --card-press:#ECEEF1; --line:#E7E9EC; --line-strong:#D6D9DD;
+    --white:#fff; --ok:#16A34A;
+    --page-bg:#eceef1;
+    --sf:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  @media (prefers-color-scheme: dark){ :root{ --page-bg:#15171b; } }
+  :root[data-theme="light"]{ --page-bg:#eceef1; }
+  :root[data-theme="dark"]{ --page-bg:#15171b; }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:var(--sf);background:var(--page-bg);
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;}
+
+  .stage{height:100svh;display:grid;place-items:center;padding:12px;overflow:hidden}
+
+  .device{width:390px;height:844px;background:#000;border-radius:54px;padding:11px;position:relative;
+    transform-origin:center center;
+    box-shadow:0 2px 2px rgba(0,0,0,.18),0 22px 50px -16px rgba(12,43,58,.42), 0 0 0 2px rgba(255,255,255,.04) inset;}
+  .screenwrap{position:relative;width:100%;height:100%;background:var(--white);border-radius:44px;overflow:hidden}
+  .island{position:absolute;top:11px;left:50%;transform:translateX(-50%);
+    width:118px;height:33px;background:#000;border-radius:20px;z-index:60}
+
+  .statusbar{position:absolute;top:0;left:0;right:0;height:52px;z-index:40;
+    display:flex;align-items:center;justify-content:space-between;padding:0 30px;
+    font-weight:600;color:#000;pointer-events:none}
+  .statusbar .time{font-size:15px;display:flex;align-items:center;gap:5px;letter-spacing:.01em}
+  .statusbar .sys{display:flex;align-items:center;gap:7px}
+
+  .homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);
+    width:134px;height:5px;border-radius:3px;background:#000;z-index:37;opacity:.9}
+
+  .app{position:absolute;inset:0;display:flex;flex-direction:column;padding-top:52px}
+  .apphead{flex:0 0 auto;padding:6px 20px 0}
+  .apphead .row{display:flex;align-items:center;justify-content:space-between;height:40px}
+  .apphead .title{font-size:17px;font-weight:700;color:var(--navy);letter-spacing:.005em;
+    position:absolute;left:0;right:0;text-align:center;pointer-events:none}
+  .apphead .side{position:relative;z-index:2}
+  .iconbtn{appearance:none;border:0;background:transparent;padding:6px;margin:-6px;cursor:pointer;
+    display:inline-flex;color:var(--navy);border-radius:10px}
+  .iconbtn:focus-visible{outline:2px solid var(--pink);outline-offset:1px}
+  .help{font-size:16px;font-weight:600;color:var(--navy);background:none;border:0;cursor:pointer;font-family:var(--sf)}
+  .progress{height:3px;margin:10px 0 0;border-radius:3px;background:#F0F1F3;overflow:hidden}
+  .progress>i{display:block;height:100%;width:8%;background:var(--pink);border-radius:3px;
+    transition:width .45s cubic-bezier(.2,.7,.2,1)}
+  .noprogress .progress{background:transparent}
+  .noprogress .progress>i{background:transparent}
+
+  .screens{position:relative;flex:1 1 auto;min-height:0}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;
+    opacity:0;visibility:hidden;transform:translateX(16px);
+    transition:opacity .28s ease, transform .28s ease, visibility .28s;}
+  .screen.active{opacity:1;visibility:visible;transform:none}
+  .screen.leaving{transform:translateX(-14px)}
+  .scroll{flex:1 1 auto;overflow-y:auto;padding:20px 20px 12px;-webkit-overflow-scrolling:touch}
+  .scroll::-webkit-scrollbar{width:0}
+  @media (prefers-reduced-motion: reduce){ .screen{transition:opacity .01s} .progress>i{transition:none} }
+
+  h2.q{font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.021em;color:var(--ink);margin:8px 0 0;text-wrap:balance}
+  p.sub{font-size:16px;line-height:1.42;color:var(--muted);margin:14px 0 0}
+
+  .footer{flex:0 0 auto;padding:12px 20px calc(26px + env(safe-area-inset-bottom));position:relative}
+  .cta{width:100%;border:0;border-radius:13px;background:var(--pink);color:#fff;font-family:var(--sf);
+    font-size:18px;font-weight:600;padding:16px;cursor:pointer;letter-spacing:.005em;transition:background .12s, transform .05s}
+  .cta:hover{background:var(--pink-press)}
+  .cta:active{transform:scale(.99)}
+  .cta:disabled{background:#F6B9CC;cursor:default}
+  .cta:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
+
+  .fieldcard{margin-top:26px;background:var(--card);border-radius:16px;padding:20px 22px;cursor:pointer;
+    border:1.5px solid transparent;transition:border-color .12s, background .12s}
+  .fieldcard:hover{background:var(--card-press)}
+  .fieldcard .lbl{font-size:15px;font-weight:700;color:var(--ink)}
+  .fieldcard .val{font-size:18px;color:var(--ink);margin-top:7px;line-height:1.3}
+  .fieldcard.tappable:hover{border-color:var(--line-strong)}
+  .fieldcard.empty .val{color:var(--muted-2);font-weight:500}
+
+  .cardgrid{display:flex;flex-wrap:wrap;gap:14px;margin-top:30px}
+  .choice{flex:1 1 44%;min-width:150px;background:#fff;border:1.6px solid var(--line);border-radius:16px;
+    padding:26px 12px 18px;text-align:center;cursor:pointer;transition:border-color .12s;
+    display:flex;flex-direction:column;align-items:center;gap:14px}
+  .choice:hover{border-color:var(--line-strong)}
+  .choice .emo{font-size:52px;line-height:1}
+  .choice .nm{font-size:17px;color:var(--navy);font-weight:500}
+  .choice.sel{border-color:var(--pink);border-width:2px}
+  .choice.wide{flex-basis:100%}
+
+  .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:26px}
+  .tile{background:#fff;border:1.6px solid var(--line);border-radius:16px;padding:20px 12px 14px;
+    text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:12px;transition:border-color .12s}
+  .tile .emo{font-size:40px;line-height:1}
+  .tile .nm{font-size:15px;color:var(--navy);font-weight:500;line-height:1.25}
+  .tile.sel{border-color:var(--pink);border-width:2px}
+
+  .opts{display:flex;flex-direction:column;gap:14px;margin-top:26px}
+  .opt{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);
+    border:1.5px solid transparent;border-radius:14px;padding:20px 20px;cursor:pointer;text-align:left;
+    font-family:var(--sf);transition:border-color .12s, background .12s}
+  .opt:hover{background:var(--card-press)}
+  .opt .otext{font-size:17px;color:var(--ink);font-weight:500}
+  .opt .osub{font-size:13px;color:var(--muted);margin-top:3px}
+  .radio{width:22px;height:22px;border-radius:50%;border:1.6px solid var(--line-strong);flex:0 0 auto;position:relative;transition:border-color .12s}
+  .opt.sel{border-color:var(--pink)}
+  .opt.sel .radio{border-color:var(--pink)}
+  .opt.sel .radio::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--pink)}
+  .opt.locked{opacity:.5;cursor:not-allowed}
+  .opt.locked:hover{background:var(--card)}
+  .opt.locked .otext::after{content:" · below your required minimum";font-size:12px;color:var(--muted-2);font-weight:500}
+
+  .breedfield{width:100%;display:flex;align-items:center;justify-content:space-between;margin-top:26px;background:var(--card);border:1.5px solid transparent;border-radius:14px;padding:20px;cursor:pointer;font-family:var(--sf);text-align:left;transition:background .12s}
+  .breedfield:hover{background:var(--card-press)}
+  .breedfield > span:first-child{font-size:17px;font-weight:500;color:var(--ink)}
+  .breedfield > span.breed-ph{color:var(--muted-2)}
+  .breed-caret{color:var(--muted-2);display:inline-flex;flex:0 0 auto}
+  .breedlist{margin-top:12px;border:1.5px solid var(--line);border-radius:14px;overflow:hidden;display:none}
+  .breedlist.show{display:block}
+  .breedopt{width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:#fff;padding:18px 20px;font-family:var(--sf);font-size:16px;color:var(--ink);cursor:pointer}
+  .breedopt:last-child{border-bottom:0}
+  .breedopt:hover{background:var(--card)}
+
+  .leasepill{display:none;align-items:center;gap:8px;margin-top:20px;background:var(--pink-tint);
+    color:var(--pink-press);font-size:13.5px;font-weight:600;padding:11px 14px;border-radius:12px;line-height:1.35}
+  .leasepill svg{flex:0 0 auto}
+  .followpill{display:none;align-items:center;gap:8px;margin-top:20px;background:var(--card);
+    color:var(--muted);font-size:13.5px;font-weight:600;padding:11px 14px;border-radius:12px;line-height:1.35}
+  .reqbanner{display:none;align-items:center;gap:15px;margin-top:24px;background:var(--pink-tint);
+    border:2px solid var(--pink);border-radius:18px;padding:18px 18px;color:var(--ink);
+    box-shadow:0 8px 22px -12px rgba(244,36,94,.45)}
+  .reqbanner .rb-ic{width:48px;height:48px;border-radius:14px;background:var(--pink);color:#fff;
+    display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .reqbanner .rb-body{flex:1 1 auto;min-width:0}
+  .reqbanner .rb-t{display:block;font-size:17px;font-weight:800;line-height:1.28;color:var(--ink);margin-top:3px;letter-spacing:-.005em}
+
+  .introhead{margin-top:6px}
+  .pathcards{display:flex;flex-direction:column;gap:16px;margin-top:30px}
+  .pathcard{position:relative;border-radius:20px;padding:22px;cursor:pointer;text-align:left;font-family:var(--sf);
+    border:1.6px solid var(--line);background:#fff;transition:border-color .12s, transform .06s}
+  .pathcard:hover{border-color:var(--line-strong)}
+  .pathcard:active{transform:scale(.995)}
+  .pathcard.feature{border-color:var(--pink);background:#fff}
+  .pathcard .flag{position:absolute;top:-11px;left:20px;background:var(--pink);color:#fff;font-size:11px;
+    font-weight:700;letter-spacing:.04em;padding:5px 10px;border-radius:999px}
+  .pathcard .pc-ic{width:50px;height:50px;border-radius:14px;display:flex;align-items:center;justify-content:center;
+    background:var(--pink-tint);color:var(--pink);margin-bottom:14px}
+  .pathcard.plain .pc-ic{background:var(--card);color:var(--navy)}
+  .pathcard .pc-t{font-size:20px;font-weight:800;color:var(--ink);letter-spacing:-.01em}
+  .pathcard .pc-d{font-size:14.5px;color:var(--muted);margin-top:6px;line-height:1.4;max-width:92%}
+  .pathcard .pc-go{position:absolute;top:22px;right:20px;color:var(--muted-2)}
+  .pathcard.feature .pc-go{color:var(--pink)}
+
+  .dropzone{margin-top:26px;border:2px dashed var(--line-strong);border-radius:20px;padding:34px 20px;
+    text-align:center;background:var(--pink-tint-2);display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer}
+  .dropzone:hover{border-color:var(--pink)}
+  .dropzone .dz-ic{color:var(--pink);margin-bottom:6px}
+  .dropzone .dz-t{font-size:16px;font-weight:700;color:var(--ink)}
+  .dropzone .dz-d{font-size:13.5px;color:var(--muted)}
+  .srcrow{display:flex;flex-direction:column;gap:12px;margin-top:18px}
+  .src{display:flex;align-items:center;gap:14px;background:var(--card);border:1.5px solid transparent;border-radius:14px;
+    padding:16px 18px;cursor:pointer;font-family:var(--sf);transition:background .12s,border-color .12s}
+  .src:hover{background:var(--card-press)}
+  .src .s-ic{width:38px;height:38px;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;color:var(--navy);flex:0 0 auto}
+  .src .s-t{font-size:16px;font-weight:600;color:var(--ink)}
+  .filechip{display:none;align-items:center;gap:12px;margin-top:20px;background:var(--pink-tint-2);
+    border:1px solid var(--pink-tint);border-radius:14px;padding:14px 16px}
+  .filechip.show{display:flex}
+  .filechip .fc-ic{color:var(--pink);flex:0 0 auto}
+  .filechip .fc-n{font-size:15px;font-weight:700;color:var(--ink);word-break:break-all}
+  .filechip .fc-s{font-size:12.5px;color:var(--muted)}
+  .filechip .fc-ok{margin-left:auto;color:var(--ok);flex:0 0 auto}
+
+  .scanwrap{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;padding:24px 28px;overflow-y:auto}
+  .scandoc{width:92px;height:116px;border-radius:12px;background:#fff;border:2px solid var(--line);position:relative;
+    box-shadow:0 10px 30px -12px rgba(12,43,58,.3);overflow:hidden;margin-bottom:8px;flex:0 0 auto}
+  .scandoc::before{content:"";position:absolute;left:14px;right:14px;top:20px;height:6px;border-radius:3px;
+    background:var(--line);box-shadow:0 16px 0 var(--line),0 32px 0 var(--line),0 48px 0 var(--line),0 64px 0 var(--line)}
+  .scanline{position:absolute;left:0;right:0;height:22px;top:-22px;
+    background:linear-gradient(180deg,rgba(244,36,94,0),rgba(244,36,94,.28));
+    border-bottom:2px solid var(--pink);animation:scan 1.5s cubic-bezier(.4,0,.6,1) infinite}
+  @keyframes scan{0%{top:-22px}100%{top:116px}}
+  @media (prefers-reduced-motion: reduce){.scanline{animation:none;top:46px}}
+  .scantitle{font-size:24px;font-weight:800;color:var(--ink);margin-top:22px;letter-spacing:-.015em;text-align:center;text-wrap:balance}
+  .scansub{font-size:14.5px;color:var(--muted);margin-top:8px;text-align:center;line-height:1.4}
+  .checklist{align-self:stretch;margin-top:26px;display:flex;flex-direction:column;gap:14px}
+  .chk{display:flex;align-items:flex-start;gap:12px;opacity:0;transform:translateY(6px);transition:opacity .4s ease, transform .4s ease}
+  .chk.on{opacity:1;transform:none}
+  .chk .ck{width:24px;height:24px;border-radius:50%;background:var(--pink);color:#fff;display:flex;align-items:center;justify-content:center;flex:0 0 auto;margin-top:1px}
+  .chk .ck.pending{background:var(--card);color:var(--muted-2)}
+  .chk .c-t{font-size:15.5px;color:var(--ink);font-weight:600}
+  .chk .c-t small{display:block;font-size:12.5px;color:var(--muted);font-weight:500;margin-top:1px}
+  .scanerr{align-self:stretch;margin-top:24px;display:flex;flex-direction:column;gap:14px}
+  .se-msg{font-size:14.5px;color:var(--muted);text-align:center;line-height:1.45}
+  .se-msg b{color:var(--ink)}
+  .se-msg code{background:var(--card);padding:2px 6px;border-radius:6px;font-size:12.5px}
+  .btnrow{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+  .ghostbtn{width:100%;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:15px;
+    font-family:var(--sf);font-size:15px;font-weight:600;color:var(--navy);cursor:pointer}
+  .ghostbtn:hover{background:var(--card)}
+
+  /* address search popup (matches page2) */
+  .addrmodal{position:absolute;inset:0;z-index:38;display:none}
+  .addrmodal.show{display:block}
+  .am-backdrop{position:absolute;inset:0;background:rgba(8,16,22,.4);opacity:0;transition:opacity .25s}
+  .addrmodal.open .am-backdrop{opacity:1}
+  .am-sheet{position:absolute;left:0;right:0;bottom:0;top:96px;background:#fff;border-radius:24px 24px 0 0;
+    display:flex;flex-direction:column;overflow:hidden;transform:translateY(100%);
+    transition:transform .32s cubic-bezier(.2,.75,.2,1);box-shadow:0 -12px 44px -14px rgba(12,43,58,.4)}
+  .addrmodal.open .am-sheet{transform:translateY(0)}
+  @media (prefers-reduced-motion: reduce){ .am-sheet,.am-backdrop{transition:none} }
+  .am-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:16px 20px 2px;color:var(--navy)}
+  .am-body{flex:1 1 auto;overflow-y:auto;padding:4px 20px 14px}
+  .am-body::-webkit-scrollbar{width:0}
+  .am-title{font-size:26px;font-weight:800;color:var(--navy);text-align:center;margin:4px 0 0;letter-spacing:-.01em}
+  .am-manual{font-size:15px;color:var(--muted);text-align:center;margin:12px 0 0;line-height:1.4}
+  .am-manual u{color:var(--navy);text-decoration-thickness:1.5px}
+  .am-field{position:relative;margin-top:20px;background:var(--card);border-radius:14px;padding:12px 84px 12px 16px}
+  .am-flabel{font-size:13px;font-weight:700;color:var(--ink)}
+  .am-input{width:100%;border:0;background:transparent;font-family:var(--sf);font-size:17px;color:var(--ink);margin-top:3px;padding:0}
+  .am-input:focus{outline:none}
+  .am-input::placeholder{color:var(--muted-2);font-weight:400}
+  .am-clear{position:absolute;right:46px;top:50%;transform:translateY(-50%);border:0;background:transparent;cursor:pointer;color:var(--muted-2);padding:4px;display:none}
+  .am-clear.show{display:inline-flex}
+  .am-search{position:absolute;right:16px;top:50%;transform:translateY(-50%);color:var(--muted-2);pointer-events:none}
+  .am-results{margin-top:14px;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:none}
+  .am-results.show{display:block}
+  .am-res{width:100%;display:flex;align-items:center;gap:12px;padding:16px;border:0;border-bottom:1px solid var(--line);
+    background:#fff;cursor:pointer;font-family:var(--sf);text-align:left}
+  .am-res:hover{background:var(--card)}
+  .am-res .am-pin{color:var(--muted-2);flex:0 0 auto}
+  .am-res .am-txt{font-size:16px;color:var(--ink);font-weight:500;line-height:1.3}
+  .am-empty{padding:18px 16px;font-size:14px;color:var(--muted);text-align:center}
+  .am-empty u{color:var(--navy)}
+  .am-powered{padding:12px 16px;font-size:13px;color:var(--muted-2);background:#fff}
+  /* faux iOS keyboard */
+  .am-keyboard{flex:0 0 auto;background:#D1D4DB;padding:7px 3px calc(6px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;user-select:none}
+  .kbrow{display:flex;justify-content:center;gap:6px;padding:0 3px}
+  .key{flex:1 1 0;min-width:0;height:42px;border:0;border-radius:6px;background:#fff;color:var(--ink);font-family:var(--sf);
+    font-size:18px;font-weight:500;cursor:pointer;box-shadow:0 1px 0 rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;padding:0}
+  .key:active{background:#E6E8EC}
+  .kbhalf{flex:.5}
+  .key.k-fn{flex:1.4;background:#AEB3BD;font-size:16px}
+  .key.k-space{flex:5;font-size:15px;font-weight:600}
+  .key.k-done{flex:2;background:#AEB3BD;font-size:15px;font-weight:600}
+
+  /* apt + manual bottom sheets */
+  .am-sheet.auto{top:auto;max-height:92%;border-radius:24px 24px 0 0}
+  .am-apt,.am-mform{padding:0 20px calc(22px + env(safe-area-inset-bottom))}
+  .am-title2{font-size:26px;font-weight:800;color:var(--navy);margin:2px 0 0;letter-spacing:-.01em}
+  .am-mtitle{font-size:26px;font-weight:800;color:var(--navy);text-align:center;margin:2px 0 4px;letter-spacing:-.01em}
+  .am-addrfield{position:relative;margin-top:22px;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px 56px 14px 16px;cursor:pointer}
+  .am-addrfield .am-flabel{font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--muted-2);text-transform:uppercase}
+  .am-addrval{font-size:17px;color:var(--ink);font-weight:500;margin-top:4px;line-height:1.3}
+  .am-addrval.ph{color:var(--muted-2)}
+  .am-editbtn{position:absolute;right:12px;top:50%;transform:translateY(-50%);border:0;background:transparent;cursor:pointer;color:var(--navy);padding:6px;border-radius:8px}
+  .am-editbtn:hover{background:var(--card)}
+  .am-aptinput{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:14px 16px;font-family:var(--sf);font-size:16px;color:var(--ink);background:#fff;margin-top:14px}
+  .am-aptinput::placeholder{color:var(--muted-2);opacity:1}
+  .am-aptinput:focus{outline:none}
+  .am-aptinput.req{border-color:var(--pink);color:var(--pink-press)}
+  .am-aptinput.req::placeholder{color:var(--pink-press);opacity:.7}
+  .am-usps{display:flex;gap:10px;align-items:flex-start;margin-top:16px;background:var(--pink-tint);color:var(--pink-press);border-radius:12px;padding:14px;font-size:14px;line-height:1.35;font-weight:500}
+  .am-usps svg{flex:0 0 auto;margin-top:1px}
+  .am-apply{margin-top:18px}
+  .am-field2{margin-top:12px;background:var(--card);border-radius:12px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .am-field2.plain{padding:18px 16px}
+  .am-field2 .f2-main{flex:1 1 auto;min-width:0}
+  .am-field2 .f2-l{font-size:12.5px;font-weight:700;color:var(--ink)}
+  .am-field2 input{width:100%;border:0;background:transparent;font-family:var(--sf);font-size:16px;color:var(--ink);padding:0;margin-top:3px}
+  .am-field2 input:focus{outline:none}
+  .am-field2 input::placeholder{color:var(--muted-2);font-weight:400}
+  .am-field2.plain input{margin-top:0}
+  .am-field2.plain input::placeholder{color:var(--muted);font-weight:500}
+  .am-field2 .f2-v{font-size:16px;color:var(--ink);margin-top:3px}
+  .am-field2 .f2-caret{color:var(--muted-2);flex:0 0 auto;display:inline-flex}
+  .f2-select{appearance:none;-webkit-appearance:none;border:0;background:transparent;font-family:var(--sf);font-size:16px;color:var(--ink);padding:0;margin-top:3px;width:100%;cursor:pointer}
+  .f2-select:focus{outline:none}
+
+  /* help page overlay (help1/help2) */
+  .helpscreen{position:absolute;inset:0;z-index:36;background:var(--pink);display:flex;flex-direction:column;
+    transform:translateX(100%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.7,.2,1),visibility .3s}
+  .helpscreen.show{transform:none;visibility:visible}
+  @media (prefers-reduced-motion: reduce){ .helpscreen{transition:none} }
+  .help-top{flex:0 0 auto;padding:60px 24px 40px;color:#fff}
+  .help-back{color:#fff}
+  .help-h1{font-size:37px;font-weight:800;letter-spacing:-.02em;margin:16px 0 0;line-height:1.06;color:#fff;text-wrap:balance}
+  .help-sub{font-size:18px;margin:10px 0 0;color:#fff;opacity:.95}
+  .help-body{flex:1 1 auto;overflow-y:auto;background:#fff;border-radius:22px 22px 0 0;margin-top:-20px;
+    padding:26px 24px calc(24px + env(safe-area-inset-bottom));position:relative}
+  .help-body::-webkit-scrollbar{width:0}
+  .help-sec{font-size:20px;font-weight:800;color:var(--ink);letter-spacing:-.01em}
+  .help-list{margin-top:8px}
+  .help-item{display:flex;gap:16px;align-items:center;padding:18px 0;border-bottom:1px solid var(--line);
+    font-size:16.5px;color:var(--navy);font-weight:400;line-height:1.4;text-decoration:none}
+  .help-item:last-child{border-bottom:0}
+  .help-item .hi-ic{color:var(--navy);flex:0 0 auto;display:inline-flex}
+  .help-item .hi-tx{flex:1 1 auto;min-width:0}
+  .help-item .hi-go{flex:0 0 auto;color:var(--muted-2);display:inline-flex}
+  a.help-item:hover .hi-go{color:var(--navy)}
+  .help-contact{margin-top:30px}
+  .help-contact .hc-h{font-size:20px;font-weight:800;color:var(--ink);letter-spacing:-.01em}
+  .help-chatbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:16px;
+    background:var(--pink);color:#fff;border:0;border-radius:13px;padding:17px;font-family:var(--sf);
+    font-size:17px;font-weight:600;text-decoration:none;cursor:pointer;transition:background .12s}
+  .help-chatbtn:hover{background:var(--pink-press)}
+  .help.help--prominent{background:var(--pink-tint-2);border:1.5px solid var(--pink);color:var(--pink);border-radius:999px;padding:6px 15px}
+
+  .segwrap{margin:4px 20px 0;background:#fff;border:1.5px solid var(--line);border-radius:999px;display:flex;padding:5px}
+  .seg{flex:1;text-align:center;font-size:16px;font-weight:600;color:var(--muted);padding:12px;border-radius:999px;cursor:pointer}
+  .seg.on{background:var(--card);color:var(--ink);font-weight:700}
+  .infobox{margin:20px;background:var(--card);border-radius:18px;padding:18px 20px}
+  .bars{display:flex;gap:9px}
+  .bars i{height:7px;border-radius:4px;flex:1;background:#E1E4E8}
+  .bars i.on{background:var(--pink);flex:.5}
+  .infobox .it{font-size:18px;font-weight:600;color:var(--ink);margin-top:16px;line-height:1.35}
+  .infobox .divider{height:1px;background:var(--line);margin:16px -4px}
+  .notifrow{display:flex;align-items:center;gap:12px}
+  .notifrow .nr-t{font-size:15px;color:var(--ink);font-weight:500;line-height:1.35}
+  .notifrow .nr-a{margin-left:auto;color:var(--pink);font-weight:700;font-size:15px;cursor:pointer}
+  .promo{margin:0 20px;border-radius:20px;overflow:hidden;border:1px solid var(--line)}
+  .promo .ph{background:var(--pink);color:#fff;padding:20px}
+  .promo .ph .t{font-size:21px;font-weight:800;letter-spacing:-.01em}
+  .promo .ph .d{font-size:14px;margin-top:6px;opacity:.95}
+  .promo .pb{background:#fff;padding:20px}
+  .promo .pb .t{font-size:24px;font-weight:800;color:var(--ink);line-height:1.15;letter-spacing:-.01em}
+  .promo .pb .d{font-size:14px;color:var(--muted);margin-top:10px;line-height:1.4}
+  .tabrow{display:flex;gap:6px;margin-bottom:14px}
+  .tabrow i{width:14px;height:14px;border-radius:4px;background:#E1E4E8}
+  .tabrow i.on{background:var(--pink)}
+  .navbar{flex:0 0 auto;display:flex;align-items:flex-end;justify-content:flex-end;
+    padding:10px 20px calc(16px + env(safe-area-inset-bottom));background:transparent}
+  .nav{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--muted-2);font-weight:600}
+  .nav.on{color:var(--pink)}
+  .nav.chat{background:transparent;border:1.5px solid var(--pink-press);color:var(--pink-press);border-radius:50%;width:62px;height:62px;justify-content:center;margin-top:0;box-shadow:none}
+
+  .hint{font-size:12.5px;color:var(--muted);text-align:center;margin:0 20px 2px;line-height:1.4}
+</style>
+</head>
+<body>
+
+<input type="file" id="fileInput" accept="application/pdf,image/png,image/jpeg,image/webp,image/gif,text/plain" style="display:none">
+
+<div class="stage">
+  <div class="device" id="device">
+    <div class="island"></div>
+    <div class="screenwrap">
+      <div class="statusbar">
+        <span class="time"><span id="clock">9:41</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+        </span>
+        <span class="sys" aria-hidden="true">
+          <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="4.5" width="3" height="7.5" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+          <svg width="17" height="13" viewBox="0 0 20 15" fill="currentColor"><path d="M10 2.2c3.07 0 5.9 1.09 8.08 2.9.3.26.34.72.08 1.02l-.78.9a.72.72 0 0 1-1 .08A9.9 9.9 0 0 0 10 4.9 9.9 9.9 0 0 0 3.62 7.1a.72.72 0 0 1-1-.08l-.78-.9a.72.72 0 0 1 .08-1.02A12.57 12.57 0 0 1 10 2.2Zm0 3.98c1.88 0 3.6.66 4.95 1.76.31.25.34.72.07 1.01l-.8.88a.72.72 0 0 1-.98.08A5.9 5.9 0 0 0 10 8.6a5.9 5.9 0 0 0-3.24.99.72.72 0 0 1-.98-.08l-.8-.88a.72.72 0 0 1 .07-1.01A7.86 7.86 0 0 1 10 6.18Zm0 3.92c.86 0 1.65.28 2.29.76.34.25.38.74.09 1.05l-1.74 1.86a.88.88 0 0 1-1.28 0L7.62 11.9a.72.72 0 0 1 .09-1.05A3.82 3.82 0 0 1 10 10.1Z"/></svg>
+          <svg width="26" height="13" viewBox="0 0 26 13" fill="none"><rect x="0.5" y="0.5" width="22" height="12" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="currentColor"/><rect x="24" y="4" width="2" height="5" rx="1" fill="currentColor" opacity=".4"/></svg>
+        </span>
+      </div>
+
+      <div class="app" id="app">
+        <div class="apphead" id="apphead">
+          <div class="row">
+            <span class="side"><button class="iconbtn" id="backBtn" type="button" aria-label="Back">
+              <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+            </button></span>
+            <span class="title" id="appTitle">Get renters quotes</span>
+            <span class="side"><button class="help" type="button">Help</button></span>
+          </div>
+          <div class="progress"><i id="progBar"></i></div>
+        </div>
+
+        <div class="screens" id="screens">
+
+          <!-- INTRO -->
+          <section class="screen" data-id="intro">
+            <div class="scroll">
+              <h2 class="q introhead">How do you want to get started?</h2>
+              <p class="sub">Renters quotes require a few questions. Have your lease handy? We can read it and fill in most of them for you.</p>
+              <div class="pathcards">
+                <button class="pathcard feature" type="button" data-go="upload">
+                  <span class="flag">FASTEST</span>
+                  <span class="pc-go"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
+                  <span class="pc-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2Z"/><path d="M12 11v6M9.5 13.5 12 11l2.5 2.5"/></svg></span>
+                  <span class="pc-t">Upload your lease</span>
+                  <span class="pc-d">We’ll read it and pre-fill your address, home details, and the coverage your landlord requires.</span>
+                </button>
+                <button class="pathcard plain" type="button" data-go="manual">
+                  <span class="pc-go"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
+                  <span class="pc-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
+                  <span class="pc-t">Answer questions manually</span>
+                  <span class="pc-d">Tell us about your place step by step.</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- UPLOAD -->
+          <section class="screen" data-id="upload">
+            <div class="scroll">
+              <h2 class="q">Upload your lease</h2>
+              <p class="sub">A photo or PDF of your lease agreement works. We only use it to fill in your quote — you can edit anything afterward.</p>
+              <div class="dropzone" data-pickfile>
+                <span class="dz-ic"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span>
+                <span class="dz-t">Add your lease</span>
+                <span class="dz-d">PDF, JPG or PNG · up to 25 MB</span>
+              </div>
+              <div class="srcrow">
+                <button class="src" type="button" data-pickfile>
+                  <span class="s-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg></span>
+                  <span class="s-t">Take a photo</span>
+                </button>
+                <button class="src" type="button" data-pickfile>
+                  <span class="s-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>
+                  <span class="s-t">Choose from Photos</span>
+                </button>
+                <button class="src" type="button" data-pickfile>
+                  <span class="s-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z"/></svg></span>
+                  <span class="s-t">Browse files</span>
+                </button>
+              </div>
+              <div class="filechip" id="fileChip">
+                <span class="fc-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2Z"/></svg></span>
+                <span><span class="fc-n" id="fcName">—</span><br><span class="fc-s" id="fcSize">—</span></span>
+                <span class="fc-ok"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+              </div>
+            </div>
+            <div class="footer"><button class="cta" id="uploadCta" type="button" disabled>Read my lease</button></div>
+          </section>
+
+          <!-- SCANNING -->
+          <section class="screen" data-id="scanning">
+            <div class="scanwrap">
+              <div class="scandoc" id="scanDoc"><div class="scanline"></div></div>
+              <div class="scantitle" id="scanTitle">Reading your lease…</div>
+              <div class="scansub" id="scanSub">Analyzing with Jerry AI…</div>
+              <div class="checklist" id="checklist"></div>
+              <div class="scanerr" id="scanError" hidden>
+                <div class="se-msg" id="seMsg"></div>
+                <div class="btnrow">
+                  <button class="cta" id="errRetry" type="button">Try again</button>
+                  <button class="ghostbtn" id="errSample" type="button">Use a sample lease instead</button>
+                  <button class="ghostbtn" id="errManual" type="button">Enter details manually</button>
+                </div>
+              </div>
+            </div>
+            <div class="footer" id="scanFooter"><button class="cta" id="scanCta" type="button" disabled>Analyzing…</button></div>
+          </section>
+
+          <!-- ADDRESS -->
+          <section class="screen" data-id="address">
+            <div class="scroll">
+              <h2 class="q">Let’s get you new quotes. Do we have the right address?</h2>
+              <p class="sub">This should be the address where you need coverage, whether it’s your current or future home.</p>
+              <div class="leasepill"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.9 4.6L18.8 7l-3.7 3.2 1.1 4.9L12 12.6 7.8 15.1l1.1-4.9L5.2 7l4.9-.4L12 2z"/></svg><span class="lp-txt">Inferred from your lease</span></div>
+              <div class="fieldcard tappable" data-openaddr>
+                <div class="lbl">Your address</div>
+                <div class="val"><span id="addrL1">15067 Se Bunker Hill Ct</span><br><span id="addrL2">Happy Valley, OR 97086</span></div>
+              </div>
+            </div>
+            <div class="footer"><button class="cta" type="button" data-next>Continue</button></div>
+          </section>
+
+          <!-- HOME TYPE -->
+          <section class="screen" data-id="hometype">
+            <div class="scroll">
+              <h2 class="q">What best describes your home?</h2>
+              <div class="leasepill"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.9 4.6L18.8 7l-3.7 3.2 1.1 4.9L12 12.6 7.8 15.1l1.1-4.9L5.2 7l4.9-.4L12 2z"/></svg><span class="lp-txt">Inferred from your lease</span></div>
+              <div class="cardgrid">
+                <button class="choice" type="button" data-choice="home" data-val="apartment"><span class="emo">🏢</span><span class="nm">Apartment or condo</span></button>
+                <button class="choice" type="button" data-choice="home" data-val="house"><span class="emo">🏠</span><span class="nm">Single family home</span></button>
+                <button class="choice wide" type="button" data-choice="home" data-val="townhouse"><span class="emo">🏘️</span><span class="nm">Townhouse or rowhouse</span></button>
+              </div>
+            </div>
+            <div class="footer" id="homeFooter" style="display:none"><button class="cta" type="button" data-next data-confirm="home">Continue</button></div>
+          </section>
+
+          <!-- SAFETY -->
+          <section class="screen" data-id="safety">
+            <div class="scroll">
+              <h2 class="q">Which of these does your home or building have?</h2>
+              <p class="sub">Select all that apply to unlock potential discounts.</p>
+              <div class="leasepill"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.9 4.6L18.8 7l-3.7 3.2 1.1 4.9L12 12.6 7.8 15.1l1.1-4.9L5.2 7l4.9-.4L12 2z"/></svg><span class="lp-txt">Inferred from your lease</span></div>
+              <div class="mgrid">
+                <button class="tile" type="button" data-multi="safety" data-val="smoke"><span class="emo">🚨</span><span class="nm">Smoke / fire alarm</span></button>
+                <button class="tile" type="button" data-multi="safety" data-val="deadbolt"><span class="emo">🔐</span><span class="nm">Deadbolt locks</span></button>
+                <button class="tile" type="button" data-multi="safety" data-val="extinguisher"><span class="emo">🧯</span><span class="nm">Fire extinguisher</span></button>
+                <button class="tile" type="button" data-multi="safety" data-val="sprinkler"><span class="emo">💦</span><span class="nm">Sprinklers</span></button>
+                <button class="tile" type="button" data-multi="safety" data-val="security"><span class="emo">🛎️</span><span class="nm">Security / burglar alarm</span></button>
+                <button class="tile" type="button" data-multi="safety" data-val="gate"><span class="emo">🚧</span><span class="nm">Gated entry or doorman</span></button>
+              </div>
+            </div>
+            <div class="footer"><button class="cta" type="button" data-next>Continue</button></div>
+          </section>
+
+          <!-- DOGS -->
+          <section class="screen" data-id="dogs">
+            <div class="scroll">
+              <h2 class="q">Do you have any dogs?</h2>
+              <p class="sub">Some insurers consider whether you own a dog and its breed when determining coverage.</p>
+              <div class="opts">
+                <button class="opt" type="button" data-single="dogs" data-val="yes"><span class="otext">Yes</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="dogs" data-val="no"><span class="otext">No</span><span class="radio"></span></button>
+              </div>
+            </div>
+          </section>
+
+          <!-- DOG 1: bite history -->
+          <section class="screen" data-id="dog1">
+            <div class="scroll">
+              <h2 class="q">Has any of your dogs ever bitten or attacked a person or another animal?</h2>
+              <p class="sub">Some insurers consider whether you own a dog and its breed when determining coverage.</p>
+              <div class="opts">
+                <button class="opt" type="button" data-single="dogBitten" data-val="yes"><span class="otext">Yes</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="dogBitten" data-val="no"><span class="otext">No</span><span class="radio"></span></button>
+              </div>
+            </div>
+          </section>
+
+          <!-- DOG 2: restricted breed list -->
+          <section class="screen" data-id="dog2">
+            <div class="scroll">
+              <h2 class="q">Do you have any of the dog breeds listed below?</h2>
+              <p class="sub">Akitas, American Bulldogs, American Staffordshire Terriers, Cane Corsos, Chow Chows, Dingoes, Dobermans, German Shepherds, Great Danes, Malamutes, Mastiffs, Pit Bulls, Presa Canarios, Rottweilers, Siberian Huskies, or Wolf Hybrids.</p>
+              <div class="opts">
+                <button class="opt" type="button" data-single="dogListed" data-val="yes"><span class="otext">Yes</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="dogListed" data-val="no"><span class="otext">No</span><span class="radio"></span></button>
+              </div>
+            </div>
+          </section>
+
+          <!-- DOG 3: breed -->
+          <section class="screen" data-id="dog3">
+            <div class="scroll">
+              <h2 class="q">Which breed best describes your dog?</h2>
+              <p class="sub">If your dog is mixed, choose the breed it most closely resembles.</p>
+              <button class="breedfield" type="button" data-breedtoggle id="breedField">
+                <span id="breedVal" class="breed-ph">Dog breed</span>
+                <span class="breed-caret"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
+              </button>
+              <div class="breedlist" id="breedList"></div>
+            </div>
+          </section>
+
+          <!-- PROPERTY -->
+          <section class="screen" data-id="property">
+            <div class="scroll">
+              <h2 class="q">How much personal property coverage do you want?</h2>
+              <p class="sub">Think about how much it would cost to replace your furniture, clothes, electronics, and other belongings after covered theft or damage.</p>
+              <div class="reqbanner" id="propReqBanner">
+                <span class="rb-ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2Z"/></svg></span>
+                <span class="rb-body"><span class="rb-t" id="propReqTitle"></span></span>
+              </div>
+              <div class="opts">
+                <button class="opt" type="button" data-single="property" data-val="10"><span class="otext">$10,000</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="property" data-val="25"><span class="otext">$25,000 (commonly selected)</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="property" data-val="30"><span class="otext">$30,000</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="property" data-val="50"><span class="otext">$50,000</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="property" data-val="100"><span class="otext">$100,000</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="property" data-val="auto"><span class="otext">Choose for me</span><span class="radio"></span></button>
+              </div>
+            </div>
+            <div class="footer" id="propFooter" style="display:none"><button class="cta" type="button" data-next data-confirm="property">Continue</button></div>
+          </section>
+
+          <!-- LIABILITY -->
+          <section class="screen" data-id="liability">
+            <div class="scroll">
+              <h2 class="q">How much personal liability coverage do you want?</h2>
+              <p class="sub">Think about what you could owe if someone gets hurt or their property gets damaged and you’re responsible. This coverage helps pay those costs, including legal expenses.</p>
+              <div class="reqbanner" id="reqBanner">
+                <span class="rb-ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2Z"/></svg></span>
+                <span class="rb-body"><span class="rb-t" id="reqTitle"></span></span>
+              </div>
+              <div class="opts">
+                <button class="opt" type="button" data-single="liability" data-val="25"><span class="otext">$25,000</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="liability" data-val="50"><span class="otext">$50,000</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="liability" data-val="100"><span class="otext">$100,000 (commonly selected)</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="liability" data-val="300"><span class="otext">$300,000</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="liability" data-val="500"><span class="otext">$500,000</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="liability" data-val="auto"><span class="otext">Choose for me</span><span class="radio"></span></button>
+              </div>
+            </div>
+            <div class="footer" id="liabFooter" style="display:none"><button class="cta" type="button" data-next data-confirm="liability">Continue</button></div>
+          </section>
+
+          <!-- DEDUCTIBLE -->
+          <section class="screen" data-id="deductible">
+            <div class="scroll">
+              <h2 class="q">What deductible would you like?</h2>
+              <p class="sub">Your deductible is the amount you pay toward a covered claim before insurance pays the rest. A higher deductible usually means a lower premium.</p>
+              <div class="opts">
+                <button class="opt" type="button" data-single="deductible" data-val="100"><span class="otext">$100</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="deductible" data-val="250"><span class="otext">$250</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="deductible" data-val="500"><span class="otext">$500 (commonly selected)</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="deductible" data-val="750"><span class="otext">$750</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="deductible" data-val="1000"><span class="otext">$1,000</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="deductible" data-val="auto"><span class="otext">Choose for me</span><span class="radio"></span></button>
+              </div>
+            </div>
+          </section>
+
+          <!-- START -->
+          <section class="screen" data-id="start">
+            <div class="scroll">
+              <h2 class="q">Do you need your policy to start today?</h2>
+              <p class="sub">If you can wait until tomorrow or later, you may get better prices and more options.</p>
+              <div class="leasepill"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.9 4.6L18.8 7l-3.7 3.2 1.1 4.9L12 12.6 7.8 15.1l1.1-4.9L5.2 7l4.9-.4L12 2z"/></svg><span class="lp-txt">Inferred from your lease</span></div>
+              <div class="opts">
+                <button class="opt" type="button" data-single="start" data-val="today"><span class="otext">Yes, I need it today</span><span class="radio"></span></button>
+                <button class="opt" type="button" data-single="start" data-val="wait"><span class="otext"><span>No, I can wait</span><span class="osub" id="startSub" style="display:none"></span></span><span class="radio"></span></button>
+              </div>
+            </div>
+            <div class="footer" id="startFooter" style="display:none"><button class="cta" type="button" data-next data-confirm="start">Continue</button></div>
+          </section>
+
+          <!-- RESULTS -->
+          <section class="screen noprogress" data-id="results">
+            <div class="segwrap">
+              <div class="seg on">Confirmed rates</div>
+              <div class="seg">Initial quotes</div>
+            </div>
+            <div class="scroll" style="padding:0 0 10px">
+              <div class="infobox">
+                <div class="bars"><i class="on"></i><i></i><i></i><i></i></div>
+                <div class="it" id="ratesReady">Confirming your rates.</div>
+                <div class="divider"></div>
+                <div class="notifrow">
+                  <span style="color:var(--muted-2)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></span>
+                  <span class="nr-t">Enable notifications to know when your rates are ready.</span>
+                  <span class="nr-a">Enable</span>
+                </div>
+              </div>
+              <div class="promo">
+                <div class="ph">
+                  <div class="t">While you wait, get more free services</div>
+                  <div class="d">Don’t worry, this won’t delay the quoting process.</div>
+                </div>
+                <div class="pb">
+                  <div class="tabrow"><i class="on"></i><i></i><i></i></div>
+                  <div class="t">Set up automatic maintenance reminders</div>
+                  <div class="d">Get notified when services are due, compare prices and find pre-vetted shops in your area.</div>
+                </div>
+              </div>
+            </div>
+            <div class="navbar">
+              <div class="nav chat"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 14H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/><path d="M12 10h7a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-3l-4 3v-3h0a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z"/></svg>Chat</div>
+            </div>
+          </section>
+
+        </div>
+      </div>
+      <div class="addrmodal" id="addrModal">
+        <div class="am-backdrop" data-closeaddr></div>
+        <div class="am-sheet">
+          <div class="am-head">
+            <button class="iconbtn" type="button" data-searchback aria-label="Back"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
+            <button class="iconbtn" type="button" data-closeaddrall aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          </div>
+          <div class="am-body">
+            <h3 class="am-title">Select your address</h3>
+            <p class="am-manual">Can’t find your address? <u data-openmanual>Click here</u> to add it manually.</p>
+            <div class="am-field">
+              <div class="am-flabel">Address</div>
+              <input id="addrInput" class="am-input" type="text" autocomplete="off" autocapitalize="words" placeholder="Start typing your address">
+              <button class="am-clear" id="addrClear" type="button" aria-label="Clear"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm3.5 12.1-1.4 1.4L12 13.4l-2.1 2.1-1.4-1.4L10.6 12 8.5 9.9l1.4-1.4L12 10.6l2.1-2.1 1.4 1.4L13.4 12z"/></svg></button>
+              <span class="am-search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span>
+            </div>
+            <div class="am-results" id="addrResults"></div>
+          </div>
+          <div class="am-keyboard" id="addrKeyboard"></div>
+        </div>
+      </div>
+
+      <!-- apt/suite sheet (apt.PNG) -->
+      <div class="addrmodal" id="addrApt">
+        <div class="am-backdrop" data-closeaddrall></div>
+        <div class="am-sheet auto">
+          <div class="am-head" style="justify-content:flex-end">
+            <button class="iconbtn" type="button" data-closeaddrall aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          </div>
+          <div class="am-apt">
+            <div class="am-title2">Renters Insurance Address</div>
+            <div class="am-addrfield" data-editstreet>
+              <div class="am-flabel">Address</div>
+              <div class="am-addrval ph" id="aptAddrVal">Select your address</div>
+              <button class="am-editbtn" type="button" data-editstreet aria-label="Edit address"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+            </div>
+            <input class="am-aptinput" id="aptInput" type="text" placeholder="Apt/Suite # (required if applicable)">
+            <div class="am-usps" id="aptUsps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01" stroke-linecap="round"/></svg><span>USPS shows there is more than one unit at this address. Please enter your unit number.</span></div>
+            <button class="cta am-apply" id="aptApply" type="button">Apply</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- manual address form (manual.PNG) -->
+      <div class="addrmodal" id="addrManual">
+        <div class="am-backdrop" data-closeaddrall></div>
+        <div class="am-sheet auto">
+          <div class="am-head">
+            <button class="iconbtn" type="button" data-manualback aria-label="Back"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
+            <button class="iconbtn" type="button" data-closeaddrall aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          </div>
+          <div class="am-mform">
+            <div class="am-mtitle">Select your address</div>
+            <div class="am-field2"><div class="f2-main"><div class="f2-l">Address</div><input id="manAddress" type="text" placeholder="Street address"></div></div>
+            <div class="am-field2 plain"><input id="manApt" type="text" placeholder="Apt/Suite # (required if applicable)"></div>
+            <div class="am-field2"><div class="f2-main"><div class="f2-l">City</div><input id="manCity" type="text" placeholder="City"></div></div>
+            <div class="am-field2 sel"><div class="f2-main"><div class="f2-l">State</div><select class="f2-select" id="manState"></select></div><span class="f2-caret"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></div>
+            <div class="am-field2"><div class="f2-main"><div class="f2-l">ZIP code</div><input id="manZip" type="text" inputmode="numeric" placeholder="ZIP code"></div></div>
+            <button class="cta" id="manContinue" type="button" style="margin-top:18px">Continue</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- help page (help1/help2) -->
+      <div class="helpscreen" id="helpScreen">
+        <div class="help-top">
+          <button class="iconbtn help-back" type="button" data-closehelp aria-label="Back"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
+          <h1 class="help-h1">Why does this help?</h1>
+          <p class="help-sub">Why upload a lease</p>
+        </div>
+        <div class="help-body">
+          <div class="help-sec">Top reasons</div>
+          <div class="help-list">
+            <a class="help-item" href="https://datausa.io/profile/geo/san-francisco-ca#housing" target="_blank" rel="noopener"><span class="hi-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span><span class="hi-tx">~62% of households rent in SF (~35% nationwide).</span><span class="hi-go"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a>
+            <a class="help-item" href="https://www.nar.realtor/press-releases/first-time-home-buyer-share-falls-to-historic-low-of-21-median-age-rises-to-40" target="_blank" rel="noopener"><span class="hi-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span><span class="hi-tx">The median age of first-time home buyers is 40, so there’s potential to establish trust early with renters for future bundles.</span><span class="hi-go"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a>
+            <a class="help-item" href="https://www.progressive.com/answers/is-renters-insurance-required/" target="_blank" rel="noopener"><span class="hi-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span><span class="hi-tx">Renters insurance isn’t required by law in any U.S. state. Landlords often require policies through their leases.</span><span class="hi-go"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></a>
+            <div class="help-item"><span class="hi-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span><span class="hi-tx">The policy I was offered at signing was 170% higher than an equivalent policy I found on my own.</span></div>
+            <div class="help-item"><span class="hi-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span><span class="hi-tx">Possible opportunity to partner with property managers to provide insurance verification.</span></div>
+          </div>
+          <div class="help-contact">
+            <div class="hc-h">Contact</div>
+            <a class="help-chatbtn" href="mailto:heidithiele333@gmail.com?subject=Let%27s%20chat"><span style="display:inline-flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M8 14H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/><path d="M12 10h7a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-3l-4 3v-3h0a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z"/></svg></span><span>Let’s chat</span></a>
+          </div>
+        </div>
+      </div>
+
+      <div class="homebar"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var FLOWS = {
+    lease:  ['intro','upload','scanning','address','hometype','safety','dogs','dog1','dog2','dog3','property','liability','deductible','start','results'],
+    manual: ['intro','address','hometype','safety','dogs','dog1','dog2','dog3','property','liability','deductible','start','results']
+  };
+  var PROG = {intro:.04,upload:.08,scanning:.12,address:.18,hometype:.32,safety:.46,dogs:.54,dog1:.57,dog2:.60,dog3:.63,property:.68,liability:.80,deductible:.90,start:.97,results:1};
+  var TITLE = {results:'Renters Insurance'};
+  var HOME_LABEL = {apartment:'Apartment or condo', house:'Single family home', townhouse:'Townhouse or rowhouse'};
+  var SAFE_LABEL = {smoke:'Smoke / fire alarm', deadbolt:'Deadbolt locks', extinguisher:'Fire extinguisher', sprinkler:'Sprinklers', security:'Security / burglar alarm', gate:'Gated entry or doorman'};
+
+  // populated by the lease analysis (or the sample fallback)
+  var LEASE = {addr:null, home:null, safety:[], liabilityDollars:0, propertyDollars:0, moveIn:''};
+  var picked = null; // {name, size, mediaType, b64}
+
+  var state = {mode:'manual', screen:'intro', history:[], address:null,
+    addr:{street:'',apt:'',city:'',st:'',zip:''},
+    sel:{home:null,safety:[],property:null,liability:null,deductible:null,dogs:null,start:null},
+    liabReq:0, propReq:0, startFound:false};
+  var screensEl = document.getElementById('screens');
+  function byId(id){return screensEl.querySelector('.screen[data-id="'+id+'"]');}
+  function money(n){return '$'+Number(n).toLocaleString('en-US');}
+
+  function clearSel(sec){ sec.querySelectorAll('.choice.sel,.tile.sel,.opt.sel').forEach(function(e){e.classList.remove('sel');}); }
+  function hidePills(sec){ sec.querySelectorAll('.leasepill,.followpill,.reqbanner').forEach(function(e){e.style.display='none';}); }
+
+  function applyLeaseState(){
+    state.liabReq = LEASE.liabilityDollars || 0;
+    state.propReq = LEASE.propertyDollars || 0;
+    state.startFound = !!LEASE.moveIn;
+    // Seed the working selections ONCE from the lease. From here on, user edits
+    // live in state.sel / state.address and persist across back-nav. They only
+    // reset when a (new) lease is analyzed or the sample is applied.
+    state.address = LEASE.addr ? LEASE.addr.slice() : null;
+    state.addr = LEASE.addr
+      ? (function(){ var pl=parseLoc(LEASE.addr[1]||''); return {street:LEASE.addr[0], apt:'', city:pl.city, st:pl.st, zip:pl.zip}; })()
+      : {street:'',apt:'',city:'',st:'',zip:''};
+    state.sel = {
+      home: LEASE.home || null,
+      safety: LEASE.safety ? LEASE.safety.slice() : [],
+      property: state.propReq>0 ? String(pickBucket(LEASE.propertyDollars,[10,25,30,50,100])) : null,
+      liability: state.liabReq>0 ? String(pickBucket(LEASE.liabilityDollars,[25,50,100,300,500])) : null,
+      deductible: null, dogs: null,
+      start: startDefault()
+    };
+  }
+  function resetSelections(){
+    // Nothing is selected by default — including no initial address.
+    state.address = null;
+    state.addr = {street:'',apt:'',city:'',st:'',zip:''};
+    state.sel = {home:null, safety:[], property:null, liability:null, deductible:null, dogs:null, start:null};
+    state.liabReq = 0; state.propReq = 0; state.startFound = false;
+    LEASE = {addr:null, home:null, safety:[], liabilityDollars:0, propertyDollars:0, moveIn:''};
+  }
+
+  function applyData(d){
+    LEASE.addr = (d.address_found && d.address_line1) ? [d.address_line1, d.address_line2||''] : null;
+    LEASE.home = (d.home_type && d.home_type!=='unknown') ? d.home_type : null;
+    LEASE.safety = (d.safety_features||[]).filter(function(s){return SAFE_LABEL[s];});
+    LEASE.liabilityDollars = parseInt(d.required_liability,10) || 0;
+    LEASE.propertyDollars = parseInt(d.required_property,10) || 0;
+    LEASE.moveIn = d.move_in_date || '';
+    applyLeaseState();
+  }
+  function applySample(){
+    LEASE.addr=['1205 SW Alder St, Apt 3C','Portland, OR 97205'];
+    LEASE.home='apartment'; LEASE.safety=['smoke','deadbolt'];
+    LEASE.liabilityDollars=100000; LEASE.propertyDollars=30000; LEASE.moveIn='Feb 1, 2026';
+    applyLeaseState();
+  }
+
+  function pickBucket(reqDollars, buckets){
+    var reqK=Math.ceil(reqDollars/1000);
+    for(var i=0;i<buckets.length;i++){ if(buckets[i]>=reqK) return buckets[i]; }
+    return buckets[buckets.length-1];
+  }
+  function startDefault(){
+    if(!LEASE.moveIn) return null;
+    var mv=new Date(LEASE.moveIn);
+    if(isNaN(mv.getTime())) return 'wait';
+    return (mv.getTime() < Date.now()) ? 'today' : 'wait';  // past -> need it today; future -> can wait
+  }
+  function selectOpt(sec, key, val){ var o=sec.querySelector('.opt[data-single="'+key+'"][data-val="'+val+'"]'); if(o)o.classList.add('sel'); }
+  function showReqBox(bannerId, titleId, dollars, label){
+    document.getElementById(bannerId).style.display='flex';
+    document.getElementById(titleId).textContent='Your lease requires at least '+money(dollars)+' of '+label+'.';
+  }
+  function renderAddressCard(sec){
+    var l1=document.getElementById('addrL1'), l2=document.getElementById('addrL2');
+    var card=sec.querySelector('[data-openaddr]'), cont=sec.querySelector('.footer .cta');
+    if(state.address){
+      l1.textContent=state.address[0]; l2.textContent=state.address[1]||''; l2.style.display='';
+      if(card)card.classList.remove('empty'); if(cont)cont.disabled=false;
+    } else {
+      l1.textContent='Tap to add your address'; l2.textContent=''; l2.style.display='none';
+      if(card)card.classList.add('empty'); if(cont)cont.disabled=true;
+    }
+  }
+  // Render a screen from the working selections (state.sel / state.address).
+  // Lease pills/boxes come from LEASE facts; selections come from state, so a
+  // change the user makes survives back-navigation until the lease is re-analyzed.
+  function applySelections(id, sec){
+    var lease = state.mode==='lease';
+    var pill = sec.querySelector('.leasepill');
+    if(id==='address'){
+      renderAddressCard(sec);
+      if(lease && LEASE.addr && pill) pill.style.display='flex';
+    } else if(id==='hometype'){
+      if(state.sel.home){ var c=sec.querySelector('.choice[data-val="'+state.sel.home+'"]'); if(c)c.classList.add('sel'); }
+      if(lease && LEASE.home && pill) pill.style.display='flex';
+    } else if(id==='safety'){
+      (state.sel.safety||[]).forEach(function(v){ var t=sec.querySelector('.tile[data-val="'+v+'"]'); if(t)t.classList.add('sel'); });
+      if(lease && LEASE.safety.length && pill) pill.style.display='flex';
+    } else if(id==='dogs'){
+      if(state.sel.dogs) selectOpt(sec,'dogs',state.sel.dogs);
+    } else if(id==='dog1'){
+      if(state.sel.dogBitten) selectOpt(sec,'dogBitten',state.sel.dogBitten);
+    } else if(id==='dog2'){
+      if(state.sel.dogListed) selectOpt(sec,'dogListed',state.sel.dogListed);
+    } else if(id==='dog3'){
+      var bl=document.getElementById('breedList'); if(bl) bl.classList.remove('show');
+      var bf=document.getElementById('breedField'), bv=document.getElementById('breedVal');
+      if(state.sel.dogBreed){ bv.textContent=state.sel.dogBreed; bv.classList.remove('breed-ph'); bf.classList.add('has'); }
+      else { bv.textContent='Dog breed'; bv.classList.add('breed-ph'); bf.classList.remove('has'); }
+    } else if(id==='property'){
+      if(state.sel.property) selectOpt(sec,'property',state.sel.property);
+      if(lease && LEASE.propertyDollars>0) showReqBox('propReqBanner','propReqTitle',LEASE.propertyDollars,'personal property coverage');
+    } else if(id==='liability'){
+      if(state.sel.liability) selectOpt(sec,'liability',state.sel.liability);
+      if(lease && LEASE.liabilityDollars>0) showReqBox('reqBanner','reqTitle',LEASE.liabilityDollars,'personal liability coverage');
+    } else if(id==='deductible'){
+      if(state.sel.deductible) selectOpt(sec,'deductible',state.sel.deductible);
+    } else if(id==='start'){
+      if(state.sel.start) selectOpt(sec,'start',state.sel.start);
+      if(lease && LEASE.moveIn && pill){ pill.querySelector('.lp-txt').textContent='Your lease starts '+LEASE.moveIn; pill.style.display='flex'; }
+    }
+  }
+
+  var AUTO = {dogs:true, dogBitten:true, dogListed:true, property:true, liability:true, deductible:true, start:true};
+
+  function configureFooter(id){
+    var lease = state.mode==='lease';
+    if(id==='hometype') document.getElementById('homeFooter').style.display = (lease && !!LEASE.home)?'block':'none';
+    if(id==='property') document.getElementById('propFooter').style.display = (lease && state.propReq>0)?'block':'none';
+    if(id==='liability') document.getElementById('liabFooter').style.display = (lease && state.liabReq>0)?'block':'none';
+    if(id==='start') document.getElementById('startFooter').style.display = (lease && state.startFound)?'block':'none';
+  }
+
+  function enter(id){
+    var cur = byId(state.screen), next = byId(id);
+    if(cur && cur!==next){ cur.classList.add('leaving'); cur.classList.remove('active'); setTimeout(function(){cur.classList.remove('leaving');},300); }
+    clearSel(next);
+    hidePills(next);
+    next.querySelectorAll('.opt.locked').forEach(function(e){e.classList.remove('locked');});
+    var sub=next.querySelector('#startSub'); if(sub && id==='start') sub.style.display='none';
+    configureFooter(id);
+    applySelections(id,next);
+    document.getElementById('backBtn').style.visibility = (id==='intro') ? 'hidden' : 'visible';
+    state.screen = id;
+    next.classList.add('active');
+    if(next.querySelector('.scroll')) next.querySelector('.scroll').scrollTop=0;
+    document.getElementById('appTitle').textContent = TITLE[id] || 'Get renters quotes';
+    document.getElementById('progBar').style.width = Math.round((PROG[id]||.04)*100)+'%';
+    if(id==='results'){
+      var fmtClock=function(d){ var h=d.getHours()%12; if(h===0)h=12; var m=d.getMinutes(); m=m<10?'0'+m:''+m; return h+':'+m+(d.getHours()<12?'AM':'PM'); };
+      var now=Date.now();
+      document.getElementById('ratesReady').textContent='Confirming your rates. Ready between '+fmtClock(new Date(now+3*60000))+'—'+fmtClock(new Date(now+10*60000));
+    }
+    var hb=document.querySelector('.help'); if(hb) hb.classList.toggle('help--prominent', id==='results');
+    if(id==='upload'){ /* keep current picked state */ }
+  }
+
+  function go(id){ if(id===state.screen) return; state.history.push(state.screen); enter(id); }
+  function next(){
+    var f=FLOWS[state.mode], i=f.indexOf(state.screen);
+    if(i<0 || i>=f.length-1) return;
+    // Only ask the dog follow-ups (dog1-3) if they own a dog.
+    if(state.screen==='dogs' && state.sel.dogs!=='yes'){ go('property'); return; }
+    // the breed-picker (dog3) only appears if they have a listed breed
+    if(state.screen==='dog2' && state.sel.dogListed!=='yes'){ go('property'); return; }
+    go(f[i+1]);
+  }
+  function back(){ if(state.history.length){ var p=state.history.pop(); if(p==='intro') state.mode='manual'; enter(p); } }
+
+  // ---------- scanning / analysis ----------
+  var scanTimers=[];
+  function clearScanTimers(){ scanTimers.forEach(clearTimeout); scanTimers=[]; }
+  function showReading(){
+    clearScanTimers();
+    document.getElementById('scanDoc').style.display='block';
+    document.getElementById('scanTitle').textContent='Reading your lease…';
+    document.getElementById('scanSub').textContent='Analyzing with Jerry AI…';
+    document.getElementById('checklist').innerHTML='';
+    document.getElementById('scanError').hidden=true;
+    document.getElementById('scanFooter').style.display='block';
+    var cta=document.getElementById('scanCta'); cta.disabled=true; cta.textContent='Analyzing…';
+  }
+  function buildItems(){
+    var it=[];
+    if(LEASE.addr) it.push(['Property address', LEASE.addr[0]+(LEASE.addr[1]?', '+LEASE.addr[1]:'')]);
+    if(LEASE.home) it.push(['Home type', HOME_LABEL[LEASE.home]]);
+    if(LEASE.liabilityDollars>0) it.push(['Required liability coverage', money(LEASE.liabilityDollars)+' (landlord requirement)']);
+    if(LEASE.safety.length) it.push(['Safety features', LEASE.safety.map(function(s){return SAFE_LABEL[s];}).join(' · ')]);
+    if(LEASE.moveIn) it.push(['Move-in date', LEASE.moveIn]);
+    return it;
+  }
+  function populateFindings(items, titleOverride){
+    clearScanTimers();
+    document.getElementById('scanDoc').style.display='block';
+    document.getElementById('scanError').hidden=true;
+    document.getElementById('scanFooter').style.display='block';
+    document.getElementById('scanTitle').textContent= titleOverride || 'Got it — here’s what we found';
+    document.getElementById('scanSub').textContent='We’ve pre-filled your answers. A couple still need you.';
+    var list=document.getElementById('checklist'); list.innerHTML='';
+    var nodes=items.map(function(it){
+      var d=document.createElement('div'); d.className='chk';
+      d.innerHTML='<span class="ck pending">·</span><span class="c-t">'+it[0]+'<small></small></span>';
+      d.querySelector('small').textContent=it[1];
+      list.appendChild(d); return d;
+    });
+    nodes.forEach(function(d,idx){
+      scanTimers.push(setTimeout(function(){
+        d.classList.add('on');
+        var ck=d.querySelector('.ck'); ck.classList.remove('pending');
+        ck.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+      }, 300+idx*520));
+    });
+    scanTimers.push(setTimeout(function(){
+      var cta=document.getElementById('scanCta'); cta.disabled=false; cta.textContent='Review my answers';
+    }, 300+nodes.length*520+200));
+  }
+  function showError(code, detail){
+    clearScanTimers();
+    document.getElementById('scanDoc').style.display='none';
+    document.getElementById('checklist').innerHTML='';
+    document.getElementById('scanFooter').style.display='none';
+    var msgs={
+      no_key:'The prototype isn’t connected to a Claude API key yet, so it can’t read the file. Add your key to <code>.anthropic_key</code> and restart the server — or keep exploring below.',
+      limit:'This demo has hit its daily analysis limit. Try the sample lease, or check back tomorrow.',
+      bad_key:'That API key was rejected by Anthropic. Double-check the key in <code>.anthropic_key</code>.',
+      unsupported:'<b>Unsupported file type.</b> Please upload a PDF or a photo (PNG or JPG) of your lease.',
+      not_lease:'<b>That doesn’t look like a lease.</b> Try a different file, or continue another way.',
+      parse:'Claude read the file but the response couldn’t be parsed. Try again.',
+      api_error:'Something went wrong talking to Claude. Try again in a moment.',
+      network:'Couldn’t reach the local server. Make sure <code>server.py</code> is running.',
+      empty:'Claude didn’t find any usable fields in that file. Try a clearer copy.'
+    };
+    document.getElementById('scanTitle').textContent='We couldn’t read that';
+    document.getElementById('scanSub').textContent='';
+    document.getElementById('seMsg').innerHTML = (msgs[code]||msgs.api_error) + (detail?('<br><br><span style="opacity:.6;font-size:12px">'+String(detail).replace(/</g,'&lt;')+'</span>'):'');
+    document.getElementById('scanError').hidden=false;
+  }
+
+  function analyze(){
+    if(!picked){ showError('network','no file'); return; }
+    showReading();
+    fetch('/api/analyze', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({media_type:picked.mediaType, data:picked.b64, name:picked.name})
+    }).then(function(r){ return r.json(); }).then(function(res){
+      if(!res || !res.ok){ showError(res?res.error:'api_error', res?res.detail:''); return; }
+      var d=res.data;
+      if(!d.lease_detected){ showError('not_lease'); return; }
+      applyData(d);
+      var items=buildItems();
+      if(!items.length){ showError('empty'); return; }
+      populateFindings(items);
+    }).catch(function(e){ showError('network', String(e)); });
+  }
+
+  // ---------- file picking ----------
+  var fileInput=document.getElementById('fileInput');
+  function fmtSize(b){ if(b<1024)return b+' B'; if(b<1048576)return (b/1024).toFixed(0)+' KB'; return (b/1048576).toFixed(1)+' MB'; }
+  function guessType(f){
+    if(f.type) return f.type;
+    var n=f.name.toLowerCase();
+    if(n.endsWith('.pdf'))return 'application/pdf';
+    if(n.endsWith('.png'))return 'image/png';
+    if(n.endsWith('.jpg')||n.endsWith('.jpeg'))return 'image/jpeg';
+    if(n.endsWith('.webp'))return 'image/webp';
+    if(n.endsWith('.txt'))return 'text/plain';
+    return 'application/octet-stream';
+  }
+  fileInput.addEventListener('change', function(){
+    var f=fileInput.files && fileInput.files[0]; if(!f) return;
+    var reader=new FileReader();
+    reader.onload=function(){
+      var res=String(reader.result); var b64=res.indexOf(',')>=0?res.slice(res.indexOf(',')+1):res;
+      picked={name:f.name, size:f.size, mediaType:guessType(f), b64:b64};
+      document.getElementById('fcName').textContent=f.name;
+      document.getElementById('fcSize').textContent=fmtSize(f.size)+' · ready to read';
+      document.getElementById('fileChip').classList.add('show');
+      document.getElementById('uploadCta').disabled=false;
+    };
+    reader.readAsDataURL(f);
+  });
+
+  // ---------- events ----------
+  screensEl.addEventListener('click', function(e){
+    var t;
+    if(t=e.target.closest('[data-go]')){ resetSelections(); if(t.dataset.go==='upload'){ state.mode='lease'; go('upload'); } else { state.mode='manual'; go('address'); } return; }
+    if(e.target.closest('[data-pickfile]')){ fileInput.click(); return; }
+    if(e.target.closest('#uploadCta') && !document.getElementById('uploadCta').disabled){ go('scanning'); analyze(); return; }
+    if(e.target.closest('#scanCta') && !document.getElementById('scanCta').disabled){ next(); return; }
+    if(e.target.closest('#errRetry')){ analyze(); return; }
+    if(e.target.closest('#errSample')){ applySample(); var items=buildItems(); populateFindings(items,'Using a sample lease'); return; }
+    if(e.target.closest('#errManual')){ resetSelections(); state.mode='manual'; state.history=['intro']; enter('address'); return; }
+    if(e.target.closest('[data-openaddr]')){ openApt(); return; }
+    if(e.target.closest('.nav.chat')){ window.location.href='mailto:heidithiele333@gmail.com?subject=Let%27s%20chat'; return; }
+    if(e.target.closest('[data-breedtoggle]')){ document.getElementById('breedList').classList.toggle('show'); return; }
+    if(t=e.target.closest('[data-breed]')){ state.sel.dogBreed=t.getAttribute('data-breed'); var bv=document.getElementById('breedVal'); bv.textContent=state.sel.dogBreed; bv.classList.remove('breed-ph'); document.getElementById('breedField').classList.add('has'); document.getElementById('breedList').classList.remove('show'); setTimeout(next,220); return; }
+    if(t=e.target.closest('.choice')){ var sec=t.closest('.screen'); sec.querySelectorAll('.choice').forEach(function(c){c.classList.remove('sel');}); t.classList.add('sel'); state.sel.home=t.dataset.val; if(!(state.mode==='lease' && LEASE.home)) setTimeout(next,240); return; }
+    if(t=e.target.closest('.tile')){ t.classList.toggle('sel'); var v=t.dataset.val, a=state.sel.safety, k=a.indexOf(v); if(k>-1)a.splice(k,1); else a.push(v); return; }
+    if(t=e.target.closest('.opt[data-single]')){
+      if(t.classList.contains('locked')) return;
+      var sec=t.closest('.screen'); sec.querySelectorAll('.opt').forEach(function(o){o.classList.remove('sel');});
+      t.classList.add('sel'); var key=t.dataset.single; state.sel[key]=t.dataset.val;
+      var hasFooter=((key==='property' && state.mode==='lease' && state.propReq>0) || (key==='liability' && state.mode==='lease' && state.liabReq>0) || (key==='start' && state.mode==='lease' && state.startFound));
+      if(AUTO[key] && !hasFooter) setTimeout(next,240);
+      return;
+    }
+    if(t=e.target.closest('.opt[data-choice]')){ var sec=t.closest('.screen'); sec.querySelectorAll('.opt').forEach(function(o){o.classList.remove('sel');}); t.classList.add('sel'); state.sel[t.dataset.choice]=t.dataset.val; return; }
+    if(e.target.closest('[data-next]')){ next(); return; }
+  });
+
+  document.getElementById('backBtn').addEventListener('click', back);
+
+  // help page overlay (opened from the "Help" header link and the chat circle)
+  function openHelp(){ document.getElementById('helpScreen').classList.add('show'); }
+  function closeHelp(){ document.getElementById('helpScreen').classList.remove('show'); }
+  var helpBtn=document.querySelector('.help'); if(helpBtn) helpBtn.addEventListener('click', openHelp);
+  document.getElementById('helpScreen').addEventListener('click', function(e){ if(e.target.closest('[data-closehelp]')) closeHelp(); });
+
+  // ---- live status-bar clock ----
+  function tick(){ var d=new Date(), h=d.getHours()%12; if(h===0)h=12; var m=d.getMinutes(); if(m<10)m='0'+m; document.getElementById('clock').textContent=h+':'+m; }
+  tick(); setInterval(tick, 10000);
+
+  // ---------- address search popup (page2) ----------
+  function escAttr(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+  var ADDR_DB=[
+    '1205 SW Alder St, Apt 3C|Portland, OR 97205',
+    '1205 NW Everett St|Portland, OR 97209',
+    '1205 SE Belmont St|Portland, OR 97214',
+    '565 Clay Street|San Francisco, CA 94111',
+    '565 Geary Street|San Francisco, CA 94102',
+    '565 Page Street|San Francisco, CA 94117',
+    '350 5th Ave|New York, NY 10118',
+    '1600 Pennsylvania Ave NW|Washington, DC 20500',
+    '742 Evergreen Terrace|Springfield, OR 97477',
+    '15067 SE Bunker Hill Ct|Happy Valley, OR 97086',
+    '400 SW 6th Ave|Portland, OR 97204',
+    '233 S Wacker Dr|Chicago, IL 60606'
+  ];
+  // addresses USPS flags as having multiple units (apt # required to Apply)
+  var MULTI_UNIT=['1205 NW Everett St','1205 SE Belmont St','565 Clay Street','565 Geary Street','565 Page Street','350 5th Ave','400 SW 6th Ave','233 S Wacker Dr'];
+  var addrModal=document.getElementById('addrModal');
+  var addrInput=document.getElementById('addrInput');
+  var addrSheets=['addrApt','addrModal','addrManual'];
+
+  // ---- address parts -> composed display ----
+  function parseLoc(s){ s=(s||'').trim(); var c=s.split(','); var rest=((c[1]||'').trim()).split(/\s+/); return {city:(c[0]||'').trim(), st:(rest[0]||''), zip:(rest.slice(1).join(' ')||'')}; }
+  function aptLabel(a){ a=(a||'').trim(); if(!a) return ''; return /^[0-9]/.test(a) ? 'Apt '+a : a; }
+  function composeLoc(){ var a=state.addr; return (a.city||'') + (a.st? ', '+a.st : '') + (a.zip? ' '+a.zip : ''); }
+  function applyAddress(){
+    var a=state.addr, al=aptLabel(a.apt), loc=composeLoc();
+    state.address = a.street ? [a.street + (al? ', '+al : ''), loc] : null;
+    renderAddressCard(byId('address'));
+  }
+
+  function showSheet(id){
+    addrSheets.forEach(function(sid){ var s=document.getElementById(sid); s.classList.remove('open'); if(sid!==id) s.classList.remove('show'); });
+    var el=document.getElementById(id);
+    el.classList.add('show'); requestAnimationFrame(function(){ el.classList.add('open'); });
+  }
+  function hideAllAddr(){ addrSheets.forEach(function(sid){ document.getElementById(sid).classList.remove('open'); }); setTimeout(function(){ addrSheets.forEach(function(sid){ document.getElementById(sid).classList.remove('show'); }); }, 280); }
+
+  // ---- apt sheet (first stop) ----
+  function updateAptApply(){
+    var apt=document.getElementById('aptInput').value.trim();
+    // can't Apply with no address, or a multi-unit address and no unit number
+    document.getElementById('aptApply').disabled = !state.addr.street || (!!state.addr.multiUnit && !apt);
+  }
+  function renderApt(){
+    var v=document.getElementById('aptAddrVal'), loc=composeLoc();
+    if(state.addr.street){ v.textContent=state.addr.street + (loc? ', '+loc : ''); v.classList.remove('ph'); }
+    else { v.textContent='Select your address'; v.classList.add('ph'); }
+    document.getElementById('aptInput').value=state.addr.apt||'';
+    document.getElementById('aptInput').classList.toggle('req', !!state.addr.multiUnit);
+    document.getElementById('aptUsps').style.display = state.addr.multiUnit ? 'flex' : 'none';
+    updateAptApply();
+  }
+  function openApt(){ renderApt(); showSheet('addrApt'); }
+
+  // ---- search sheet (typing) ----
+  function openSearch(){ addrInput.value=''; filterAddr(); showSheet('addrModal'); setTimeout(function(){ try{addrInput.focus();}catch(e){} }, 120); }
+  function filterAddr(){
+    var q=addrInput.value.trim().toLowerCase();
+    document.getElementById('addrClear').classList.toggle('show', addrInput.value.length>0);
+    var box=document.getElementById('addrResults');
+    if(!q){ box.classList.remove('show'); box.innerHTML=''; return; }
+    var hits=ADDR_DB.filter(function(e){ return e.replace('|',', ').toLowerCase().indexOf(q)>=0; }).slice(0,6);
+    var html='';
+    if(hits.length){
+      hits.forEach(function(e){ var disp=e.replace('|',', ');
+        html+='<button class="am-res" type="button" data-res="'+escAttr(e)+'"><span class="am-pin"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><span class="am-txt">'+escAttr(disp)+'</span></button>';
+      });
+      html+='<div class="am-powered">powered by Google</div>';
+    } else {
+      html='<div class="am-empty">No matches found. <u data-openmanual>Add it manually</u> instead.</div>';
+    }
+    box.innerHTML=html; box.classList.add('show');
+  }
+  function selectAddr(entry){
+    var p=entry.split('|'); var pl=parseLoc(p[1]||'');
+    state.addr.street=p[0]; state.addr.city=pl.city; state.addr.st=pl.st; state.addr.zip=pl.zip;
+    state.addr.multiUnit = MULTI_UNIT.indexOf(p[0])>=0;
+    openApt();  // return to the apt sheet to add a unit and apply
+  }
+  function kbType(k){ addrInput.value+=k; filterAddr(); }
+  function kbAct(a){
+    if(a==='del'){ addrInput.value=addrInput.value.slice(0,-1); filterAddr(); return; }
+    if(a==='space'){ addrInput.value+=' '; filterAddr(); return; }
+    if(a==='done'){ var first=document.querySelector('#addrResults [data-res]'); if(first){ selectAddr(first.getAttribute('data-res')); } return; }
+  }
+
+  // ---- manual sheet (full form) ----
+  function openManual(){
+    document.getElementById('manAddress').value=state.addr.street||'';
+    document.getElementById('manApt').value=state.addr.apt||'';
+    document.getElementById('manCity').value=state.addr.city||'';
+    document.getElementById('manZip').value=state.addr.zip||'';
+    document.getElementById('manState').value=state.addr.st||'OR';
+    showSheet('addrManual');
+  }
+  function manualContinue(){
+    state.addr.street=document.getElementById('manAddress').value.trim();
+    state.addr.apt=document.getElementById('manApt').value.trim();
+    state.addr.city=document.getElementById('manCity').value.trim();
+    state.addr.zip=document.getElementById('manZip').value.trim();
+    state.addr.st=document.getElementById('manState').value||'OR';
+    applyAddress(); hideAllAddr();
+  }
+
+  addrInput.addEventListener('input', filterAddr);
+  addrModal.addEventListener('click', function(e){
+    var t;
+    if(e.target.closest('[data-searchback]')){ openApt(); return; }
+    if(e.target.closest('[data-closeaddrall]')){ hideAllAddr(); return; }
+    if(e.target.closest('[data-openmanual]')){ openManual(); return; }
+    if(t=e.target.closest('[data-res]')){ selectAddr(t.getAttribute('data-res')); return; }
+    if(e.target.closest('#addrClear')){ addrInput.value=''; filterAddr(); try{addrInput.focus();}catch(e2){} return; }
+    if(t=e.target.closest('[data-key]')){ kbType(t.getAttribute('data-key')); return; }
+    if(t=e.target.closest('[data-act]')){ kbAct(t.getAttribute('data-act')); return; }
+  });
+  document.getElementById('addrApt').addEventListener('click', function(e){
+    if(e.target.closest('[data-closeaddrall]')){ hideAllAddr(); return; }
+    if(e.target.closest('[data-editstreet]')){ openSearch(); return; }
+    if(e.target.closest('#aptApply') && !document.getElementById('aptApply').disabled){ state.addr.apt=document.getElementById('aptInput').value.trim(); applyAddress(); hideAllAddr(); return; }
+  });
+  document.getElementById('aptInput').addEventListener('input', updateAptApply);
+  document.getElementById('addrManual').addEventListener('click', function(e){
+    if(e.target.closest('[data-closeaddrall]')){ hideAllAddr(); return; }
+    if(e.target.closest('[data-manualback]')){ openSearch(); return; }
+    if(e.target.closest('#manContinue')){ manualContinue(); return; }
+  });
+  (function buildKeyboard(){
+    var kb=document.getElementById('addrKeyboard');
+    var rows=[['1','2','3','4','5','6','7','8','9','0'],['q','w','e','r','t','y','u','i','o','p'],['a','s','d','f','g','h','j','k','l'],['z','x','c','v','b','n','m']];
+    var html='';
+    rows.forEach(function(r,ri){
+      html+='<div class="kbrow">';
+      if(ri===2) html+='<span class="kbhalf"></span>';
+      if(ri===3) html+='<button class="key k-fn" type="button" data-act="noop" aria-label="Shift">⇧</button>';
+      r.forEach(function(k){ html+='<button class="key" type="button" data-key="'+k+'">'+k+'</button>'; });
+      if(ri===2) html+='<span class="kbhalf"></span>';
+      if(ri===3) html+='<button class="key k-fn" type="button" data-act="del" aria-label="Delete">⌫</button>';
+      html+='</div>';
+    });
+    html+='<div class="kbrow"><button class="key k-fn" type="button" data-act="noop">123</button><button class="key k-space" type="button" data-act="space">space</button><button class="key k-done" type="button" data-act="done">return</button></div>';
+    kb.innerHTML=html;
+  })();
+
+  // ---- scale the phone as a unit so internal proportions stay true-to-device ----
+  var device=document.getElementById('device');
+  function fit(){ var s=Math.min(1,(window.innerWidth-24)/390,(window.innerHeight-24)/844); device.style.transform='scale('+s.toFixed(4)+')'; }
+  fit(); window.addEventListener('resize', fit);
+
+  (function buildStates(){
+    var sel=document.getElementById('manState'); if(!sel) return;
+    var S=[['AL','Alabama'],['AK','Alaska'],['AZ','Arizona'],['AR','Arkansas'],['CA','California'],['CO','Colorado'],['CT','Connecticut'],['DE','Delaware'],['DC','District of Columbia'],['FL','Florida'],['GA','Georgia'],['HI','Hawaii'],['ID','Idaho'],['IL','Illinois'],['IN','Indiana'],['IA','Iowa'],['KS','Kansas'],['KY','Kentucky'],['LA','Louisiana'],['ME','Maine'],['MD','Maryland'],['MA','Massachusetts'],['MI','Michigan'],['MN','Minnesota'],['MS','Mississippi'],['MO','Missouri'],['MT','Montana'],['NE','Nebraska'],['NV','Nevada'],['NH','New Hampshire'],['NJ','New Jersey'],['NM','New Mexico'],['NY','New York'],['NC','North Carolina'],['ND','North Dakota'],['OH','Ohio'],['OK','Oklahoma'],['OR','Oregon'],['PA','Pennsylvania'],['RI','Rhode Island'],['SC','South Carolina'],['SD','South Dakota'],['TN','Tennessee'],['TX','Texas'],['UT','Utah'],['VT','Vermont'],['VA','Virginia'],['WA','Washington'],['WV','West Virginia'],['WI','Wisconsin'],['WY','Wyoming']];
+    sel.innerHTML=S.map(function(s){ return '<option value="'+s[0]+'">('+s[0]+') '+s[1]+'</option>'; }).join('');
+    sel.value='OR';
+  })();
+
+  (function buildBreeds(){
+    var bl=document.getElementById('breedList'); if(!bl) return;
+    var breeds=['Akita','American Bulldog (or mix)','American Staffordshire Terrier','Cane Corso','Chow Chow','Dingo','Doberman','German Shepherd','Great Dane','Malamute','Mastiff','Pit Bull','Presa Canario','Rottweiler','Siberian Husky','Wolf Hybrid','Other / mixed breed'];
+    bl.innerHTML=breeds.map(function(b){ return '<button class="breedopt" type="button" data-breed="'+b.replace(/"/g,'&quot;')+'">'+b+'</button>'; }).join('');
+  })();
+
+  enter('intro');
+})();
+</script>
+</body>
+</html>

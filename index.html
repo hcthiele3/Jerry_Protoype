@@ -935,9 +935,9 @@
   function showReading(){
     clearScanTimers();
     document.getElementById('scanDoc').style.display='block';
-    document.getElementById('scanTitle').textContent='Reading your lease…';
-    document.getElementById('scanSub').textContent='Analyzing with Jerry AI…';
-    document.getElementById('checklist').innerHTML='';
+    document.getElementById('scanTitle').textContent='Here’s what we found';
+    document.getElementById('scanSub').textContent='';
+    document.getElementById('checklist').innerHTML='';   // blank until findings tick in
     document.getElementById('scanError').hidden=true;
   }
   function buildItems(){
@@ -953,8 +953,8 @@
     clearScanTimers();
     document.getElementById('scanDoc').style.display='block';
     document.getElementById('scanError').hidden=true;
-    document.getElementById('scanTitle').textContent= titleOverride || 'Reading your lease…';
-    document.getElementById('scanSub').textContent='Analyzing with Jerry AI…';
+    document.getElementById('scanTitle').textContent= titleOverride || 'Here’s what we found';
+    document.getElementById('scanSub').textContent='';
     var list=document.getElementById('checklist'); list.innerHTML='';
     var nodes=items.map(function(it){
       var d=document.createElement('div'); d.className='chk';

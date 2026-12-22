@@ -449,7 +449,6 @@
                 </div>
               </div>
             </div>
-            <div class="footer" id="scanFooter"><button class="cta" id="scanCta" type="button" disabled>Analyzing…</button></div>
           </section>
 
           <!-- ADDRESS -->
@@ -940,8 +939,6 @@
     document.getElementById('scanSub').textContent='Analyzing with Jerry AI…';
     document.getElementById('checklist').innerHTML='';
     document.getElementById('scanError').hidden=true;
-    document.getElementById('scanFooter').style.display='block';
-    var cta=document.getElementById('scanCta'); cta.disabled=true; cta.textContent='Analyzing…';
   }
   function buildItems(){
     var it=[];
@@ -956,9 +953,8 @@
     clearScanTimers();
     document.getElementById('scanDoc').style.display='block';
     document.getElementById('scanError').hidden=true;
-    document.getElementById('scanFooter').style.display='block';
-    document.getElementById('scanTitle').textContent= titleOverride || 'Got it — here’s what we found';
-    document.getElementById('scanSub').textContent='We’ve pre-filled your answers. A couple still need you.';
+    document.getElementById('scanTitle').textContent= titleOverride || 'Reading your lease…';
+    document.getElementById('scanSub').textContent='Analyzing with Jerry AI…';
     var list=document.getElementById('checklist'); list.innerHTML='';
     var nodes=items.map(function(it){
       var d=document.createElement('div'); d.className='chk';
@@ -973,29 +969,27 @@
         ck.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
       }, 300+idx*520));
     });
+    // once the checks finish, go straight to the next screen (no button to tap)
     scanTimers.push(setTimeout(function(){
-      var cta=document.getElementById('scanCta'); cta.disabled=false; cta.textContent='Review my answers';
-    }, 300+nodes.length*520+200));
+      if(state.screen==='scanning') next();
+    }, 300+nodes.length*520+650));
   }
-  function showError(code, detail){
+  function showError(code){
     clearScanTimers();
     document.getElementById('scanDoc').style.display='none';
     document.getElementById('checklist').innerHTML='';
-    document.getElementById('scanFooter').style.display='none';
-    var msgs={
-      no_key:'The prototype isn’t connected to a Claude API key yet, so it can’t read the file. Add your key to <code>.anthropic_key</code> and restart the server — or keep exploring below.',
-      limit:'This demo has hit its daily analysis limit. Try the sample lease, or check back tomorrow.',
-      bad_key:'That API key was rejected by Anthropic. Double-check the key in <code>.anthropic_key</code>.',
-      unsupported:'<b>Unsupported file type.</b> Please upload a PDF or a photo (PNG or JPG) of your lease.',
-      not_lease:'<b>That doesn’t look like a lease.</b> Try a different file, or continue another way.',
-      parse:'Claude read the file but the response couldn’t be parsed. Try again.',
-      api_error:'Something went wrong talking to Claude. Try again in a moment.',
-      network:'Couldn’t reach the local server. Make sure <code>server.py</code> is running.',
-      empty:'Claude didn’t find any usable fields in that file. Try a clearer copy.'
-    };
-    document.getElementById('scanTitle').textContent='We couldn’t read that';
     document.getElementById('scanSub').textContent='';
-    document.getElementById('seMsg').innerHTML = (msgs[code]||msgs.api_error) + (detail?('<br><br><span style="opacity:.6;font-size:12px">'+String(detail).replace(/</g,'&lt;')+'</span>'):'');
+    var msg=document.getElementById('seMsg');
+    if(code==='limit'){
+      document.getElementById('scanTitle').textContent='Daily limit reached';
+      msg.innerHTML='This demo has hit its daily analysis limit. Try the sample lease, or check back tomorrow.';
+      msg.style.display='';
+    } else {
+      // any other failure (not a lease, wrong type, network, no key…): just the options
+      document.getElementById('scanTitle').textContent='We couldn’t read that';
+      msg.innerHTML='';
+      msg.style.display='none';
+    }
     document.getElementById('scanError').hidden=false;
   }
 
@@ -1049,7 +1043,6 @@
     if(t=e.target.closest('[data-go]')){ resetSelections(); if(t.dataset.go==='upload'){ state.mode='lease'; go('upload'); } else { state.mode='manual'; go('address'); } return; }
     if(e.target.closest('[data-pickfile]')){ fileInput.click(); return; }
     if(e.target.closest('#uploadCta') && !document.getElementById('uploadCta').disabled){ go('scanning'); analyze(); return; }
-    if(e.target.closest('#scanCta') && !document.getElementById('scanCta').disabled){ next(); return; }
     if(e.target.closest('#errRetry')){ analyze(); return; }
     if(e.target.closest('#errSample')){ applySample(); var items=buildItems(); populateFindings(items,'Using a sample lease'); return; }
     if(e.target.closest('#errManual')){ resetSelections(); state.mode='manual'; state.history=['intro']; enter('address'); return; }

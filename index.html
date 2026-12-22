@@ -438,7 +438,7 @@
           <section class="screen" data-id="scanning">
             <div class="scanwrap">
               <div class="scandoc" id="scanDoc"><div class="scanline"></div></div>
-              <div class="scantitle" id="scanTitle">Here’s what we found</div>
+              <div class="scantitle" id="scanTitle">Scanning</div>
               <div class="scansub" id="scanSub"></div>
               <div class="checklist" id="checklist"></div>
               <div class="scanerr" id="scanError" hidden>
@@ -450,6 +450,7 @@
                 </div>
               </div>
             </div>
+            <div class="footer" id="scanBackFooter" style="display:none"><button class="cta" type="button" data-next>Continue</button></div>
           </section>
 
           <!-- ADDRESS -->
@@ -508,6 +509,7 @@
                 <button class="opt" type="button" data-single="dogs" data-val="no"><span class="otext">No</span><span class="radio"></span></button>
               </div>
             </div>
+            <div class="footer" id="dogsFooter" style="display:none"><button class="cta" type="button" data-next>Continue</button></div>
           </section>
 
           <!-- DOG 1: bite history -->
@@ -520,6 +522,7 @@
                 <button class="opt" type="button" data-single="dogBitten" data-val="no"><span class="otext">No</span><span class="radio"></span></button>
               </div>
             </div>
+            <div class="footer" id="dog1Footer" style="display:none"><button class="cta" type="button" data-next>Continue</button></div>
           </section>
 
           <!-- DOG 2: restricted breed list -->
@@ -532,6 +535,7 @@
                 <button class="opt" type="button" data-single="dogListed" data-val="no"><span class="otext">No</span><span class="radio"></span></button>
               </div>
             </div>
+            <div class="footer" id="dog2Footer" style="display:none"><button class="cta" type="button" data-next>Continue</button></div>
           </section>
 
           <!-- DOG 3: breed -->
@@ -545,6 +549,7 @@
               </button>
               <div class="breedlist" id="breedList"></div>
             </div>
+            <div class="footer" id="dog3Footer" style="display:none"><button class="cta" type="button" data-next>Continue</button></div>
           </section>
 
           <!-- PROPERTY -->
@@ -603,6 +608,7 @@
                 <button class="opt" type="button" data-single="deductible" data-val="auto"><span class="otext">Choose for me</span><span class="radio"></span></button>
               </div>
             </div>
+            <div class="footer" id="deductFooter" style="display:none"><button class="cta" type="button" data-next>Continue</button></div>
           </section>
 
           <!-- START -->
@@ -764,7 +770,7 @@
   var state = {mode:'manual', screen:'intro', history:[], address:null,
     addr:{street:'',apt:'',city:'',st:'',zip:''},
     sel:{home:null,safety:[],property:null,liability:null,deductible:null,dogs:null,start:null},
-    liabReq:0, propReq:0, startFound:false};
+    liabReq:0, propReq:0, startFound:false, maxIdx:0, isRevisit:false};
   var screensEl = document.getElementById('screens');
   function byId(id){return screensEl.querySelector('.screen[data-id="'+id+'"]');}
   function money(n){return '$'+Number(n).toLocaleString('en-US');}
@@ -797,7 +803,7 @@
     state.address = null;
     state.addr = {street:'',apt:'',city:'',st:'',zip:''};
     state.sel = {home:null, safety:[], property:null, liability:null, deductible:null, dogs:null, start:null};
-    state.liabReq = 0; state.propReq = 0; state.startFound = false;
+    state.liabReq = 0; state.propReq = 0; state.startFound = false; state.maxIdx = 0; state.isRevisit = false;
     LEASE = {addr:null, home:null, safety:[], liabilityDollars:0, propertyDollars:0, moveIn:''};
   }
 
@@ -886,12 +892,20 @@
 
   var AUTO = {dogs:true, dogBitten:true, dogListed:true, property:true, liability:true, deductible:true, start:true};
 
+  var TOGGLE_FOOTERS=['homeFooter','propFooter','liabFooter','startFooter','dogsFooter','dog1Footer','dog2Footer','dog3Footer','deductFooter','scanBackFooter'];
   function configureFooter(id){
-    var lease = state.mode==='lease';
-    if(id==='hometype') document.getElementById('homeFooter').style.display = (lease && !!LEASE.home)?'block':'none';
-    if(id==='property') document.getElementById('propFooter').style.display = (lease && state.propReq>0)?'block':'none';
-    if(id==='liability') document.getElementById('liabFooter').style.display = (lease && state.liabReq>0)?'block':'none';
-    if(id==='start') document.getElementById('startFooter').style.display = (lease && state.startFound)?'block':'none';
+    var lease = state.mode==='lease', rev = state.isRevisit;
+    TOGGLE_FOOTERS.forEach(function(fid){ var el=document.getElementById(fid); if(el) el.style.display='none'; });
+    // which footer belongs to this screen, and whether to show it
+    var fmap={hometype:'homeFooter',property:'propFooter',liability:'liabFooter',start:'startFooter',dogs:'dogsFooter',dog1:'dog1Footer',dog2:'dog2Footer',dog3:'dog3Footer',deductible:'deductFooter',scanning:'scanBackFooter'};
+    var cond={
+      hometype:(lease&&!!LEASE.home)||rev,
+      property:(lease&&state.propReq>0)||rev,
+      liability:(lease&&state.liabReq>0)||rev,
+      start:(lease&&state.startFound)||rev,
+      dogs:rev, dog1:rev, dog2:rev, dog3:rev, deductible:rev, scanning:rev
+    };
+    if(fmap[id] && cond[id]){ var el=document.getElementById(fmap[id]); if(el) el.style.display='block'; }
   }
 
   function enter(id){
@@ -901,6 +915,8 @@
     hidePills(next);
     next.querySelectorAll('.opt.locked').forEach(function(e){e.classList.remove('locked');});
     var sub=next.querySelector('#startSub'); if(sub && id==='start') sub.style.display='none';
+    var fIdx = FLOWS[state.mode].indexOf(id);
+    state.isRevisit = (fIdx>=0 && fIdx < state.maxIdx);   // reached before via a later screen?
     configureFooter(id);
     applySelections(id,next);
     document.getElementById('backBtn').style.visibility = (id==='intro') ? 'hidden' : 'visible';
@@ -915,6 +931,7 @@
       document.getElementById('ratesReady').textContent='Confirming your rates. Ready between '+fmtClock(new Date(now+3*60000))+'—'+fmtClock(new Date(now+10*60000));
     }
     var hb=document.querySelector('.help'); if(hb) hb.classList.toggle('help--prominent', id==='results');
+    if(fIdx>=0 && fIdx>state.maxIdx) state.maxIdx=fIdx;   // remember furthest reached
     if(id==='upload'){ /* keep current picked state */ }
   }
 
@@ -936,7 +953,7 @@
   function showReading(){
     clearScanTimers();
     document.getElementById('scanDoc').style.display='block';
-    document.getElementById('scanTitle').textContent='Here’s what we found';
+    document.getElementById('scanTitle').textContent='Scanning';
     document.getElementById('scanSub').textContent='';
     document.getElementById('checklist').innerHTML='';   // blank until findings tick in
     document.getElementById('scanError').hidden=true;
@@ -1050,15 +1067,15 @@
     if(e.target.closest('[data-openaddr]')){ openApt(); return; }
     if(e.target.closest('.nav.chat')){ window.location.href='mailto:heidithiele333@gmail.com?subject=Let%27s%20chat'; return; }
     if(e.target.closest('[data-breedtoggle]')){ document.getElementById('breedList').classList.toggle('show'); return; }
-    if(t=e.target.closest('[data-breed]')){ state.sel.dogBreed=t.getAttribute('data-breed'); var bv=document.getElementById('breedVal'); bv.textContent=state.sel.dogBreed; bv.classList.remove('breed-ph'); document.getElementById('breedField').classList.add('has'); document.getElementById('breedList').classList.remove('show'); setTimeout(next,220); return; }
-    if(t=e.target.closest('.choice')){ var sec=t.closest('.screen'); sec.querySelectorAll('.choice').forEach(function(c){c.classList.remove('sel');}); t.classList.add('sel'); state.sel.home=t.dataset.val; if(!(state.mode==='lease' && LEASE.home)) setTimeout(next,240); return; }
+    if(t=e.target.closest('[data-breed]')){ state.sel.dogBreed=t.getAttribute('data-breed'); var bv=document.getElementById('breedVal'); bv.textContent=state.sel.dogBreed; bv.classList.remove('breed-ph'); document.getElementById('breedField').classList.add('has'); document.getElementById('breedList').classList.remove('show'); if(!state.isRevisit) setTimeout(next,220); return; }
+    if(t=e.target.closest('.choice')){ var sec=t.closest('.screen'); sec.querySelectorAll('.choice').forEach(function(c){c.classList.remove('sel');}); t.classList.add('sel'); state.sel.home=t.dataset.val; if(!((state.mode==='lease' && LEASE.home) || state.isRevisit)) setTimeout(next,240); return; }
     if(t=e.target.closest('.tile')){ t.classList.toggle('sel'); var v=t.dataset.val, a=state.sel.safety, k=a.indexOf(v); if(k>-1)a.splice(k,1); else a.push(v); return; }
     if(t=e.target.closest('.opt[data-single]')){
       if(t.classList.contains('locked')) return;
       var sec=t.closest('.screen'); sec.querySelectorAll('.opt').forEach(function(o){o.classList.remove('sel');});
       t.classList.add('sel'); var key=t.dataset.single; state.sel[key]=t.dataset.val;
       var hasFooter=((key==='property' && state.mode==='lease' && state.propReq>0) || (key==='liability' && state.mode==='lease' && state.liabReq>0) || (key==='start' && state.mode==='lease' && state.startFound));
-      if(AUTO[key] && !hasFooter) setTimeout(next,240);
+      if(AUTO[key] && !hasFooter && !state.isRevisit) setTimeout(next,240);
       return;
     }
     if(t=e.target.closest('.opt[data-choice]')){ var sec=t.closest('.screen'); sec.querySelectorAll('.opt').forEach(function(o){o.classList.remove('sel');}); t.classList.add('sel'); state.sel[t.dataset.choice]=t.dataset.val; return; }
